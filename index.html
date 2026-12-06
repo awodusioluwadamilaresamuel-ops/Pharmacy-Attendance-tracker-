@@ -564,7 +564,22 @@ checkedPoint=null;
   async function loadState(){applyState(await gcall("state"));}
   function fillGov(){if(!G)return;var c=G.cfg;$("code").value=c.code;$("ctl").value=c.title;$("lect").value=c.lecturer;$("rad").value=String(c.radius);}
   async function act(a,d,m){try{var r=await gcall(a,d);await loadState();pub();if(m)say("amsg",m);return r;}catch(e){say("amsg",e.message,1);}}
-  
+    $("save").onclick=function(){
+    var code=$("code").value.trim();
+
+    if(!code){
+      say("amsg","Enter the course code before saving.",1);
+      $("code").focus();
+      return;
+    }
+
+    act("save",{
+      code:code,
+      title:$("ctl").value.trim(),
+      lecturer:$("lect").value.trim(),
+      radius:Number($("rad").value)
+    },"Class details saved successfully.");
+  };
 $("chk").onclick=async function(){
   $("vread").textContent="Locating…";
 
