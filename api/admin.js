@@ -31,10 +31,33 @@ export default async function handler(req, res) {
         return send(res, 200, { cfg: pub(c) });
       }
       case 'venue': {
-        if (!num(b.lat) || !num(b.lng) || Math.abs(b.lat) > 90 || Math.abs(b.lng) > 180) return fail(res, 400, 'Invalid location.');
-        Object.assign(c, { lat: b.lat, lng: b.lng, venueAcc: num(b.acc) ? Math.round(b.acc) : null });
-        await setCfg(c);
-        return send(res, 200, { cfg: pub(c) });
+  if (
+    !num(b.lat) ||
+    !num(b.lng) ||
+    Math.abs(b.lat) > 90 ||
+    Math.abs(b.lng) > 180
+  ) {
+    return fail(res, 400, 'Invalid GPS coordinates.');
+  }
+
+  if (!num(b.acc) || b.acc <= 0 || b.acc > 15) {
+    return fail(
+      res,
+      422,
+      'GPS accuracy is insufficient. Move outdoors and try again. Required accuracy: 15 metres or better.'
+    );
+  }
+
+  Object.assign(c, {
+    lat: b.lat,
+    lng: b.lng,
+    venueAcc: Math.round(b.acc)
+  });
+
+  await setCfg(c);
+
+  return send(res, 200, { cfg: pub(c) });
+}
       }
       case 'dist': {
         if (c.lat == null || !num(b.lat) || !num(b.lng)) return send(res, 200, { distance: null });
