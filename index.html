@@ -247,6 +247,50 @@ function stableFix(){
         return s.acc;
       }));
 
+function stableFix(){
+  return new Promise(function(resolve,reject){
+    if(!navigator.geolocation){
+      reject(new Error("This browser does not support location services."));
+      return;
+    }
+
+    var samples=[],watch=null,timer=null,finished=false;
+
+    function stop(){
+      if(watch!==null)navigator.geolocation.clearWatch(watch);
+      if(timer!==null)clearTimeout(timer);
+    }
+
+    function fail(e){
+      if(finished)return;
+      finished=true;
+      stop();
+      reject(e);
+    }
+
+    function evaluate(){
+      if(samples.length<3)return;
+
+      var latest=samples.slice(-3);
+      var first=latest[0].t;
+      var last=latest[2].t;
+
+      if(last-first<5000)return;
+
+      var lat=latest.reduce(function(a,b){return a+b.lat;},0)/3;
+      var lng=latest.reduce(function(a,b){return a+b.lng;},0)/3;
+      var center={lat:lat,lng:lng};
+
+      var spread=Math.max.apply(null,latest.map(function(s){
+        return metersBetween(center,s);
+      }));
+
+      if(spread>25)return;
+
+      var accuracy=Math.max.apply(null,latest.map(function(s){
+        return s.acc;
+      }));
+
       finished=true;
       stop();
 
@@ -257,7 +301,7 @@ function stableFix(){
           accuracy:accuracy
         },
         timestamp:Date.now(),
-        sampleCount:samples.length
+        sampleCount:3
       });
     }
 
@@ -283,24 +327,26 @@ function stableFix(){
         t:now
       });
 
-      samples=samples.filter(function(s){return now-s.t<=20000;});
+      while(samples.length>10)samples.shift();
 
       evaluate();
+
     },function(e){
       fail(e);
     },{
       enableHighAccuracy:true,
       maximumAge:0,
-      timeout:25000
+      timeout:60000
     });
 
     timer=setTimeout(function(){
       fail(new Error(
-        "Could not obtain 3 consistent GPS readings within 25 seconds. Move outdoors and retry."
+        "Could not obtain 3 consistent readings with accuracy of 15 metres or better within 60 seconds. Move outdoors, enable device location, and try again."
       ));
-    },25000);
+    },60000);
   });
 }
+
 
   async function call(url,body,tok){
     var h={"Content-Type":"application/json"};if(tok)h.Authorization="Bearer "+tok;
@@ -568,7 +614,7 @@ checkedPoint=null;
     $("vread").textContent="Locating…";
     try{var p=await stableFix(),a=Math.round(p.coords.accuracy),t="±"+a+" m";
       var d=await gcall("dist",{lat:p.coords.latitude,lng:p.coords.longitude});if(d.distance!=null)t+=" · "+d.distance+" m from venue";$("vread").textContent=t;}
-    catch(e){$("vread").textContent="–";say("amsg",e.code?gmsg(e):e.message,1);}
+    catch(e){$("vread").textContent="–";catch(e){say("amsg",e.code?gmsg(e):e.message,1);}
   };
   $("setspot").onclick=async function(){
     say("amsg","Getting your location…");
