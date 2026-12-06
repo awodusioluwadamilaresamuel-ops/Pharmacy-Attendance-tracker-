@@ -193,7 +193,115 @@ h2{font-size:1.15rem;margin:0}
   function gtab(n){$("p-setup").hidden=n!=="setup";$("p-rec").hidden=n!=="rec";$("tabSetup").className=n==="setup"?"on":"";$("tabRec").className=n==="rec"?"on":"";if(n==="rec")loadRecs();}
   $("tabSetup").onclick=function(){gtab("setup")};$("tabRec").onclick=function(){gtab("rec")};
   function gmsg(e){return e&&e.code===1?"Please allow location access.":"Could not get your location. Try again outdoors.";}
-  function once(){return new Promise(function(res,rej){if(!navigator.geolocation){rej({code:2});return;}navigator.geolocation.getCurrentPosition(res,rej,{enableHighAccuracy:true,timeout:20000,maximumAge:0});});}
+  
+function metersBetween(a,b){
+  var R=6371000,rad=Math.PI/180;
+  var dLat=(b.lat-a.lat)*rad;
+  var dLng=(b.lng-a.lng)*rad;
+  var x=Math.sin(dLat/2)*Math.sin(dLat/2)+
+    Math.cos(a.lat*rad)*Math.cos(b.lat*rad)*
+    Math.sin(dLng/2)*Math.sin(dLng/2);
+  return R*2*Math.atan2(Math.sqrt(x),Math.sqrt(1-x));
+}
+
+function stableFix(){
+  return new Promise(function(resolve,reject){
+    if(!navigator.geolocation){
+      reject(new Error("This browser does not support GPS location."));
+      return;
+    }
+
+    var samples=[],watch=null,timer=null,finished=false;
+
+    function stop(){
+      if(watch!==null)navigator.geolocation.clearWatch(watch);
+      if(timer!==null)clearTimeout(timer);
+    }
+
+    function fail(e){
+      if(finished)return;
+      finished=true;
+      stop();
+      reject(e);
+    }
+
+    function evaluate(){
+      if(samples.length<3)return;
+
+      var first=samples[0].t;
+      var last=samples[samples.length-1].t;
+
+      if(last-first<5000)return;
+
+      var lat=samples.reduce(function(a,b){return a+b.lat;},0)/samples.length;
+      var lng=samples.reduce(function(a,b){return a+b.lng;},0)/samples.length;
+      var center={lat:lat,lng:lng};
+
+      var spread=Math.max.apply(null,samples.map(function(s){
+        return metersBetween(center,s);
+      }));
+
+      if(spread>25)return;
+
+      var accuracy=Math.max.apply(null,samples.map(function(s){
+        return s.acc;
+      }));
+
+      finished=true;
+      stop();
+
+      resolve({
+        coords:{
+          latitude:lat,
+          longitude:lng,
+          accuracy:accuracy
+        },
+        timestamp:Date.now(),
+        sampleCount:samples.length
+      });
+    }
+
+    watch=navigator.geolocation.watchPosition(function(p){
+      var c=p.coords;
+      var now=Date.now();
+
+      if(
+        !Number.isFinite(c.latitude)||
+        !Number.isFinite(c.longitude)||
+        !Number.isFinite(c.accuracy)||
+        c.accuracy<=0||
+        c.accuracy>15
+      )return;
+
+      if(samples.some(function(s){return s.ts===p.timestamp;}))return;
+
+      samples.push({
+        lat:c.latitude,
+        lng:c.longitude,
+        acc:c.accuracy,
+        ts:p.timestamp,
+        t:now
+      });
+
+      samples=samples.filter(function(s){return now-s.t<=20000;});
+
+      evaluate();
+    },function(e){
+      fail(e);
+    },{
+      enableHighAccuracy:true,
+      maximumAge:0,
+      timeout:25000
+    });
+
+    timer=setTimeout(function(){
+      fail(new Error(
+        "Could not obtain 3 consistent GPS readings within 25 seconds. Move outdoors and retry."
+      ));
+    },25000);
+  });
+}
+
   async function call(url,body,tok){
     var h={"Content-Type":"application/json"};if(tok)h.Authorization="Bearer "+tok;
     var r=await fetch(url,{method:"POST",headers:h,body:JSON.stringify(body||{})}),j={};
@@ -290,13 +398,13 @@ h2{font-size:1.15rem;margin:0}
   $("save").onclick=function(){act("save",{code:$("code").value,title:$("ctl").value,lecturer:$("lect").value,radius:parseInt($("rad").value,10)},"Class details saved.");};
   $("chk").onclick=async function(){
     $("vread").textContent="Locating…";
-    try{var p=await once(),a=Math.round(p.coords.accuracy),t="±"+a+" m";
+    try{var p=await stableFix(),a=Math.round(p.coords.accuracy),t="±"+a+" m";
       var d=await gcall("dist",{lat:p.coords.latitude,lng:p.coords.longitude});if(d.distance!=null)t+=" · "+d.distance+" m from venue";$("vread").textContent=t;}
     catch(e){$("vread").textContent="–";say("amsg",e.code?gmsg(e):e.message,1);}
   };
   $("setspot").onclick=async function(){
     say("amsg","Getting your location…");
-    try{var p=await once();await act("venue",{lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy},"Venue saved (accuracy ±"+Math.round(p.coords.accuracy)+" m).");}catch(e){say("amsg",gmsg(e),1);}
+    try{var p=await stableFix();await act("venue",{lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy},"Venue saved (accuracy ±"+Math.round(p.coords.accuracy)+" m).");}catch(e){say("amsg",gmsg(e),1);}
   };
   $("tg").onclick=function(){act("toggle",{},G&&G.cfg.open?"Attendance closed.":"Attendance opened.");};
   $("newsess").onclick=function(){act("newSession",{},"New session started. Export the previous list first if you need it.");};
