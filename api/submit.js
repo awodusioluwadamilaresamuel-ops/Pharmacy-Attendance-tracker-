@@ -22,12 +22,23 @@ export default async function handler(req, res) {
     if (d > c.radius) return fail(res, 422, 'You are not within the permitted area.');
 
     const mh = mac(matric);
-    if ((await r('HLEN', 'roster')) > 0) {
-      const row = await r('HGET', 'roster', mh);
-      if (!row) return fail(res, 403, 'This matric number is not on the class list.');
-      const rn = dec(JSON.parse(row)).n;
-      if (rn) name = rn;
-    }
+
+const rosterCheck = await r(
+  'EVAL',
+  "local n = redis.call('HLEN', KEYS[1]); if n == 0 then return {0, ''} end; local v = redis.call('HGET', KEYS[1], ARGV[1]); return {n, v or ''}",
+  1,
+  'roster',
+  mh
+);
+
+if (Number(rosterCheck[0]) > 0) {
+  if (!rosterCheck[1]) {
+    return fail(res, 403, 'This matric number is not on the class list.');
+  }
+
+  const rn = dec(JSON.parse(rosterCheck[1])).n;
+  if (rn) name = rn;
+}
     if (name.length < 2) return fail(res, 400, 'Enter your full name.');
 
     const s = c.sessionId;
@@ -40,8 +51,30 @@ export default async function handler(req, res) {
     if ((await r('HSETNX', `loc:${s}`, coord, mh)) === 0) flags.push('Identical coordinates to another student');
     if (acc < 1) flags.push('Unusually exact GPS accuracy');
 
-    const rec = { ts: Date.now(), dist: Math.round(d * 10) / 10, acc: Math.round(acc), flags, p: enc({ name, matric }) };
-    if ((await r('HSETNX', `rec:${s}`, mh, JSON.stringify(rec))) === 0) return fail(res, 409, 'Attendance already recorded for this session.');
-    send(res, 200, { ok: true, sessionId: s });
-  } catch (e) { fail(res, 500, 'Server error.'); }
+    const rec = {
+  ts: Date.now(),
+  dist: Math.round(d * 10) / 10,
+  acc: Math.round(acc),
+  flags,
+  p: enc({ name, matric })
+};
+
+const saved = await r(
+  'EVAL',
+  "local n = redis.call('HLEN', KEYS[1]); if n > 0 and not redis.call('HGET', KEYS[1], ARGV[1]) then return -1 end; return redis.call('HSETNX', KEYS[2], ARGV[1], ARGV[2])",
+  2,
+  'roster',
+  `rec:${s}`,
+  mh,
+  JSON.stringify(rec)
+);
+
+if (Number(saved) === -1) {
+  return fail(res, 403, 'This matric number is not on the class list.');
 }
+
+if (Number(saved) === 0) {
+  return fail(res, 409, 'Attendance already recorded for this session.');
+}
+
+send(res, 200, { ok: true, sessionId: s });
