@@ -58,7 +58,6 @@ export default async function handler(req, res) {
 
   return send(res, 200, { cfg: pub(c) });
 }
-      }
       case 'dist': {
         if (c.lat == null || !num(b.lat) || !num(b.lng)) return send(res, 200, { distance: null });
         return send(res, 200, { distance: Math.round(dist(b.lat, b.lng, c.lat, c.lng)) });
