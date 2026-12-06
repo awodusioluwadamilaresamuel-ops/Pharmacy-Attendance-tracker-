@@ -203,50 +203,6 @@ function metersBetween(a,b){
     Math.sin(dLng/2)*Math.sin(dLng/2);
   return R*2*Math.atan2(Math.sqrt(x),Math.sqrt(1-x));
 }
-
-function stableFix(){
-  return new Promise(function(resolve,reject){
-    if(!navigator.geolocation){
-      reject(new Error("This browser does not support GPS location."));
-      return;
-    }
-
-    var samples=[],watch=null,timer=null,finished=false;
-
-    function stop(){
-      if(watch!==null)navigator.geolocation.clearWatch(watch);
-      if(timer!==null)clearTimeout(timer);
-    }
-
-    function fail(e){
-      if(finished)return;
-      finished=true;
-      stop();
-      reject(e);
-    }
-
-    function evaluate(){
-      if(samples.length<3)return;
-
-      var first=samples[0].t;
-      var last=samples[samples.length-1].t;
-
-      if(last-first<5000)return;
-
-      var lat=samples.reduce(function(a,b){return a+b.lat;},0)/samples.length;
-      var lng=samples.reduce(function(a,b){return a+b.lng;},0)/samples.length;
-      var center={lat:lat,lng:lng};
-
-      var spread=Math.max.apply(null,samples.map(function(s){
-        return metersBetween(center,s);
-      }));
-
-      if(spread>25)return;
-
-      var accuracy=Math.max.apply(null,samples.map(function(s){
-        return s.acc;
-      }));
-
 function stableFix(){
   return new Promise(function(resolve,reject){
     if(!navigator.geolocation){
