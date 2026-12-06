@@ -301,7 +301,144 @@ h2{font-size:1.15rem;margin:0}
     scroll-behavior:auto!important;
   }
   }
-    
+
+/* Student check-in introduction */
+#v-student .student-intro {
+  padding:8px 2px 19px;
+}
+
+#v-student .intro-tag {
+  display:flex;
+  align-items:center;
+  gap:8px;
+  color:var(--green);
+  font-size:.69rem;
+  font-weight:750;
+  letter-spacing:.13em;
+  margin-bottom:7px;
+}
+
+#v-student .intro-tag span {
+  width:7px;
+  height:7px;
+  border-radius:50%;
+  background:var(--greenl);
+  box-shadow:0 0 0 4px var(--tint);
+}
+
+#v-student .student-intro h1 {
+  margin:0;
+  font-size:clamp(1.55rem,6vw,1.9rem);
+  line-height:1.2;
+  letter-spacing:-.045em;
+  font-weight:780;
+  color:var(--ink);
+}
+
+#v-student .student-intro p {
+  margin:7px 0 0;
+  max-width:340px;
+  color:var(--muted);
+  font-size:.88rem;
+  line-height:1.55;
+}
+
+/* PREMIUM UNIVERSITY HEADER */
+.brand {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.brand-identity {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+  flex: 1;
+}
+
+.university-crest {
+  width: 46px;
+  height: 46px;
+  flex: none;
+  object-fit: contain;
+  border-radius: 50%;
+  background: #fff;
+  padding: 2px;
+  box-shadow: 0 3px 12px rgba(0,0,0,.2);
+}
+
+.brand-identity .bt {
+  min-width: 0;
+  flex: 1;
+}
+
+.brand-identity .inst {
+  font-size: .88rem;
+  font-weight: 750;
+  line-height: 1.3;
+}
+
+.brand-identity .app {
+  font-size: .78rem;
+  opacity: .86;
+  margin-top: 3px;
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex: none;
+}
+
+button.gov-entry {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: auto;
+  height: 40px;
+  margin: 0;
+  padding: 0 13px;
+  border-radius: 11px;
+  color: #fff;
+  background: rgba(255,255,255,.16);
+  border: 1px solid rgba(255,255,255,.4);
+  box-shadow: 0 3px 10px rgba(0,0,0,.12),
+    inset 0 1px 0 rgba(255,255,255,.2);
+  backdrop-filter: blur(12px);
+  font-size: .82rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+button.gov-entry:active {
+  transform: translateY(2px);
+}
+
+@media(max-width:420px) {
+  .brand {
+    flex-wrap: wrap;
+  }
+
+  .brand-identity {
+    width: 100%;
+    flex: 1 1 100%;
+  }
+
+  .header-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .university-crest {
+    width: 42px;
+    height: 42px;
+  }
+}
 </style>
 </head>
 <body>
