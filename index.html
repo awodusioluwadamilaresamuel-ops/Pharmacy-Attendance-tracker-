@@ -423,6 +423,7 @@ else if(chk.inRange)setState("ok","Verified. You are within the permitted area."
   }
   ["name","matric"].forEach(function(i){$(i).oninput=draw;});
 
+
 function onPos(p){
   var c=p.coords,now=Date.now();
   var stamp=p.timestamp||now;
@@ -453,7 +454,15 @@ function onPos(p){
   while(samples.length>20)samples.shift();
 
   fix=buildStudentFix();
-  chk=null;
+
+  if(
+    !fix ||
+    !fix.stable ||
+    (checkedPoint && metersBetween(checkedPoint,fix)>5)
+  ){
+    chk=null;
+  }
+
   draw();
 
   if(
@@ -472,8 +481,16 @@ function onPos(p){
       lng:checkedFix.lng,
       acc:checkedFix.acc
     }).then(function(r){
-      if(fix===checkedFix){
+      if(
+        fix &&
+        fix.stable &&
+        metersBetween(fix,checkedFix)<=5
+      ){
         chk=r;
+        checkedPoint={
+          lat:checkedFix.lat,
+          lng:checkedFix.lng
+        };
         draw();
       }
     }).catch(function(e){
@@ -484,13 +501,15 @@ function onPos(p){
   }
 }
 
+
   $("loc").onclick=function(){
     if(!cfg||!cfg.open)return say("msg","Attendance is not open.",1);
     if(wid!==null)return;
     say("msg","");$("state").textContent="Locating…";
     samples=[];
-    fix=null;
-    chk=null;
+fix=null;
+chk=null;
+checkedPoint=null;
     wid=navigator.geolocation.watchPosition(onPos,function(e){say("msg",gmsg(e),1);wid=null;$("loc").disabled=false;$("loc").textContent="Check my location";},{enableHighAccuracy:true,maximumAge:0,timeout:20000});
     $("loc").textContent="Checking continuously";$("loc").disabled=true;
   };
