@@ -77,4 +77,8 @@ if (Number(saved) === 0) {
   return fail(res, 409, 'Attendance already recorded for this session.');
 }
 
-send(res, 200, { ok: true, sessionId: s });
+    send(res, 200, { ok: true, sessionId: s });
+  } catch (e) {
+    fail(res, 500, 'Server error.');
+  }
+}
