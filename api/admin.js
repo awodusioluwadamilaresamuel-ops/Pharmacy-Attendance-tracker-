@@ -51,19 +51,64 @@ export default async function handler(req, res) {
         await setCfg(c);
         return send(res, 200, { cfg: pub(c) });
       }
-      case 'roster': {
-        const lines = String(b.text || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean).slice(0, 3000);
-        await r('DEL', 'roster');
-        const pairs = [];
-        for (const l of lines) {
-          const [m, ...n] = l.split(',');
-          const matric = norm(m);
-          if (matric.length < 3) continue;
-          pairs.push(mac(matric), JSON.stringify(enc({ n: n.join(',').trim().slice(0, 80) })));
-        }
-        for (let i = 0; i < pairs.length; i += 200) await r('HSET', 'roster', ...pairs.slice(i, i + 200));
-        return send(res, 200, { roster: pairs.length / 2 });
-      }
+      
+case 'roster': {
+  const raw = String(b.text || '').trim();
+
+  // An empty submission deliberately clears the class list.
+  if (!raw) {
+    await r('DEL', 'roster');
+    return send(res, 200, { roster: 0 });
+  }
+
+  const lines = raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+
+  if (lines.length > 3000) {
+    return fail(res, 400, 'Class list cannot exceed 3000 students.');
+  }
+
+  const entries = new Map();
+
+  for (let i = 0; i < lines.length; i++) {
+    const [m, ...n] = lines[i].split(',');
+    const matric = norm(m);
+
+    if (matric.length < 3) {
+      return fail(res, 400, `Invalid matric number on line ${i + 1}.`);
+    }
+
+    const name = n.join(',').trim().slice(0, 80);
+    entries.set(
+      mac(matric),
+      JSON.stringify(enc({ n: name }))
+    );
+  }
+
+  const tempKey = `roster:tmp:${newId()}`;
+  const pairs = [];
+
+  for (const [hash, value] of entries) {
+    pairs.push(hash, value);
+  }
+
+  try {
+    // Build the replacement without touching the active roster.
+    for (let i = 0; i < pairs.length; i += 200) {
+      await r('HSET', tempKey, ...pairs.slice(i, i + 200));
+    }
+
+    // Redis RENAME switches the active roster atomically.
+    await r('RENAME', tempKey, 'roster');
+
+    return send(res, 200, { roster: entries.size });
+  } catch (e) {
+    // Clean up an incomplete temporary roster.
+    try {
+      await r('DEL', tempKey);
+    } catch {}
+
+    throw e;
+  }
       case 'records': {
         const all = toObj(await r('HGETALL', `rec:${c.sessionId}`));
         const out = [];
