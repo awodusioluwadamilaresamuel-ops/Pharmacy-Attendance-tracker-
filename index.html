@@ -564,13 +564,29 @@ checkedPoint=null;
   async function loadState(){applyState(await gcall("state"));}
   function fillGov(){if(!G)return;var c=G.cfg;$("code").value=c.code;$("ctl").value=c.title;$("lect").value=c.lecturer;$("rad").value=String(c.radius);}
   async function act(a,d,m){try{var r=await gcall(a,d);await loadState();pub();if(m)say("amsg",m);return r;}catch(e){say("amsg",e.message,1);}}
-  $("save").onclick=function(){act("save",{code:$("code").value,title:$("ctl").value,lecturer:$("lect").value,radius:parseInt($("rad").value,10)},"Class details saved.");};
-  $("chk").onclick=async function(){
-    $("vread").textContent="Locating…";
-    try{var p=await stableFix(),a=Math.round(p.coords.accuracy),t="±"+a+" m";
-      var d=await gcall("dist",{lat:p.coords.latitude,lng:p.coords.longitude});if(d.distance!=null)t+=" · "+d.distance+" m from venue";$("vread").textContent=t;}
-    catch(e){$("vread").textContent="–";catch(e){say("amsg",e.code?gmsg(e):e.message,1);}
-  };
+  
+$("chk").onclick=async function(){
+  $("vread").textContent="Locating…";
+
+  try{
+    var p=await stableFix();
+    var a=Math.round(p.coords.accuracy);
+    var t="±"+a+" m";
+
+    var d=await gcall("dist",{
+      lat:p.coords.latitude,
+      lng:p.coords.longitude
+    });
+
+    if(d.distance!=null)t+=" · "+d.distance+" m from venue";
+
+    $("vread").textContent=t;
+
+  }catch(e){
+    $("vread").textContent="–";
+    say("amsg",e.code?gmsg(e):e.message,1);
+  }
+};
   $("setspot").onclick=async function(){
     say("amsg","Getting your location…");
    try{var p=await stableFix();await act("venue",{lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy},"Venue saved (accuracy ±"+Math.round(p.coords.accuracy)+" m).");}catch(e){say("amsg",e.code?gmsg(e):e.message,1);}
