@@ -9,17 +9,94 @@ export default async function handler(req, res) {
     const matric = norm(b.matric);
     let name = String(b.name || '').trim().replace(/\s+/g, ' ').slice(0, 80);
     const did = String(b.did || '');
-    const { lat, lng, acc, ts } = b;
-    if (matric.length < 3) return fail(res, 400, 'Enter a valid matric number.');
-    if (!/^[a-f0-9]{16,64}$/.test(did)) return fail(res, 400, 'Invalid device.');
-    if (![lat, lng, acc, ts].every((v) => typeof v === 'number' && isFinite(v)) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return fail(res, 400, 'Invalid location.');
-    if (Math.abs(Date.now() - ts) > 30000) return fail(res, 400, 'Location reading is out of date. Please check your location again.');
+    
+const gpsSamples = b.samples;
 
-    const c = await getCfg();
-    if (!c || !c.open || c.lat == null) return fail(res, 409, 'Attendance is not open.');
-    if (!(acc > 0 && acc <= 15)) return fail(res, 422, 'GPS accuracy is too low. Move to open sky and try again.');
-    const d = dist(lat, lng, c.lat, c.lng);
-    if (d > c.radius) return fail(res, 422, 'You are not within the permitted area.');
+if (!Array.isArray(gpsSamples) || gpsSamples.length < 3 || gpsSamples.length > 20) {
+  return fail(res, 422, 'At least 3 valid GPS readings are required.');
+}
+
+const now = Date.now();
+const cleanSamples = [];
+
+for (const point of gpsSamples) {
+  if (!point || typeof point !== 'object') {
+    return fail(res, 400, 'Invalid GPS reading.');
+  }
+
+  const { lat: pLat, lng: pLng, acc: pAcc, ts: pTs } = point;
+
+  if (
+    ![pLat, pLng, pAcc, pTs].every(
+      (v) => typeof v === 'number' && Number.isFinite(v)
+    ) ||
+    Math.abs(pLat) > 90 ||
+    Math.abs(pLng) > 180
+  ) {
+    return fail(res, 400, 'Invalid GPS reading.');
+  }
+
+  if (!(pAcc > 0 && pAcc <= 15)) {
+    return fail(res, 422, 'GPS accuracy must be 15 metres or better for every reading.');
+  }
+
+  if (Math.abs(now - pTs) > 30000) {
+    return fail(res, 422, 'A GPS reading is outdated. Please check your location again.');
+  }
+
+  cleanSamples.push({
+    lat: pLat,
+    lng: pLng,
+    acc: pAcc,
+    ts: pTs
+  });
+}
+
+const timestamps = cleanSamples.map((p) => p.ts);
+
+if (new Set(timestamps).size !== timestamps.length) {
+  return fail(res, 422, 'Duplicate GPS readings detected.');
+}
+
+const firstReading = Math.min(...timestamps);
+const lastReading = Math.max(...timestamps);
+
+if (lastReading - firstReading < 5000) {
+  return fail(res, 422, 'GPS readings must span at least 5 seconds.');
+}
+
+if (lastReading - firstReading > 20000) {
+  return fail(res, 422, 'GPS readings are too far apart in time. Please try again.');
+}
+
+const lat = cleanSamples.reduce((sum, p) => sum + p.lat, 0) / cleanSamples.length;
+const lng = cleanSamples.reduce((sum, p) => sum + p.lng, 0) / cleanSamples.length;
+
+const acc = Math.max(...cleanSamples.map((p) => p.acc));
+
+const spread = Math.max(
+  ...cleanSamples.map((p) => dist(lat, lng, p.lat, p.lng))
+);
+
+if (spread > 25) {
+  return fail(res, 422, 'GPS readings are inconsistent. Hold still and try again.');
+}
+
+const c = await getCfg();
+
+if (!c || !c.open || c.lat == null) {
+  return fail(res, 409, 'Attendance is not open.');
+}
+
+if (!(acc > 0 && acc <= 15)) {
+  return fail(res, 422, 'GPS accuracy is too low. Move to open sky and try again.');
+}
+
+const d = dist(lat, lng, c.lat, c.lng);
+
+if (d > c.radius) {
+  return fail(res, 422, 'You are not within the permitted area.');
+}
 
     const mh = mac(matric);
 
