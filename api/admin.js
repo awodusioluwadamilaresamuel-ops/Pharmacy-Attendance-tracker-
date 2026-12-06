@@ -109,6 +109,7 @@ case 'roster': {
 
     throw e;
   }
+}
       case 'records': {
         const all = toObj(await r('HGETALL', `rec:${c.sessionId}`));
         const out = [];
