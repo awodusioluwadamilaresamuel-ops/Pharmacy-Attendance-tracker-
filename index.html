@@ -322,7 +322,90 @@ function stableFix(){
     try{var d=localStorage.getItem("done");if(d&&cfg.sessionId&&d===cfg.sessionId&&!done)showDone();else if(d&&d!==cfg.sessionId&&done){done=false;$("form").hidden=false;$("ok").hidden=true;}}catch(e){}
     banner();draw();}
   function setState(cls,txt,pct){$("state").className="state "+cls;$("state").textContent=txt;$("fill").className="fill "+cls;$("fill").style.width=pct+"%";}
-  function inRange(){return fix&&cfg&&cfg.open&&fix.n>=3&&fix.acc<=15&&chk&&chk.inRange;}
+  
+function inRange(){
+  return !!(
+    fix &&
+    fix.stable === true &&
+    fix.n >= 3 &&
+    fix.acc > 0 &&
+    fix.acc <= 15 &&
+    fix.samples &&
+    fix.samples.length >= 3 &&
+    cfg &&
+    cfg.open &&
+    chk &&
+    chk.inRange
+  );
+}
+
+function buildStudentFix(){
+  var now=Date.now();
+  var recent=samples.filter(function(s){
+    return now-s.t<=20000;
+  });
+
+  var good=recent.filter(function(s){
+    return s.acc>0 &&
+      s.acc<=15 &&
+      Number.isFinite(s.lat) &&
+      Number.isFinite(s.lng);
+  }).sort(function(a,b){
+    return a.t-b.t;
+  });
+
+  if(good.length>=3){
+    var first=good[0].t;
+    var last=good[good.length-1].t;
+
+    if(last-first>=5000){
+      var lat=good.reduce(function(a,b){return a+b.lat;},0)/good.length;
+      var lng=good.reduce(function(a,b){return a+b.lng;},0)/good.length;
+
+      var center={lat:lat,lng:lng};
+
+      var spread=Math.max.apply(null,good.map(function(s){
+        return metersBetween(center,s);
+      }));
+
+      if(spread<=25){
+        return {
+          lat:lat,
+          lng:lng,
+          acc:Math.max.apply(null,good.map(function(s){return s.acc;})),
+          ts:Date.now(),
+          n:good.length,
+          stable:true,
+          samples:good.slice(-20).map(function(s){
+            return {
+              lat:s.lat,
+              lng:s.lng,
+              acc:s.acc,
+              ts:s.ts
+            };
+          })
+        };
+      }
+    }
+  }
+
+  if(!recent.length)return null;
+
+  var best=recent.reduce(function(a,b){
+    return b.acc<a.acc?b:a;
+  });
+
+  return {
+    lat:best.lat,
+    lng:best.lng,
+    acc:best.acc,
+    ts:Date.now(),
+    n:good.length,
+    stable:false,
+    samples:[]
+  };
+}
+
   function draw(){
     if(!fix||!cfg||!cfg.open){$("mark").disabled=true;return;}
     $("r-a").textContent="±"+Math.round(fix.acc)+" m";
@@ -330,27 +413,81 @@ function stableFix(){
     $("r-d").textContent=d==null?"–":d>=1000?(d/1000).toFixed(2)+" km":Math.round(d)+" m";
     var pct=d==null?4:d<=cfg.radius?100:Math.max(4,Math.min(95,100-(d-cfg.radius)*.5));
     if(fix.acc>15)setState("weak","GPS accuracy is too low. Move to open sky and wait.",pct);
-    else if(fix.n<3||!chk)setState("weak","Acquiring a stable position. Please hold still.",pct);
-    else if(chk.inRange)setState("ok","Verified. You are within the permitted area.",100);
+else if(!fix.stable)setState("weak",fix.n<3?"Collecting at least 3 accurate GPS readings. Please hold still.":"GPS readings are inconsistent. Hold still and try again.",pct);
+else if(!chk)setState("weak","Checking your verified GPS position…",pct);
+else if(chk.inRange)setState("ok","Verified. You are within the permitted area.",100);
     else setState("bad","Outside the permitted area by about "+Math.max(1,Math.round(d-cfg.radius))+" m.",pct);
     $("mark").disabled=!(inRange()&&$("name").value.trim()&&$("matric").value.trim());
   }
   ["name","matric"].forEach(function(i){$(i).oninput=draw;});
-  function onPos(p){
-    var c=p.coords,now=Date.now();
-    samples.push({lat:c.latitude,lng:c.longitude,acc:c.accuracy,ts:p.timestamp||now,t:now});
-    samples=samples.filter(function(s){return now-s.t<10000;});
-    fix=samples.reduce(function(a,b){return b.acc<a.acc?b:a;});fix.n=samples.length;
-    draw();
-    if(!busy&&now-lastChk>2500&&fix.acc<=50){
-      busy=true;lastChk=now;
-      call("/api/check",{lat:fix.lat,lng:fix.lng,acc:fix.acc}).then(function(r){chk=r;draw();}).catch(function(e){if(e.status===409){pub();}}).then(function(){busy=false;});
-    }
+  
+function onPos(p){
+  var c=p.coords,now=Date.now();
+  var stamp=p.timestamp||now;
+
+  if(
+    !Number.isFinite(c.latitude)||
+    !Number.isFinite(c.longitude)||
+    !Number.isFinite(c.accuracy)||
+    Math.abs(c.latitude)>90||
+    Math.abs(c.longitude)>180||
+    c.accuracy<=0
+  )return;
+
+  if(!samples.some(function(s){return s.ts===stamp;})){
+    samples.push({
+      lat:c.latitude,
+      lng:c.longitude,
+      acc:c.accuracy,
+      ts:stamp,
+      t:now
+    });
   }
+
+  samples=samples.filter(function(s){
+    return now-s.t<=20000;
+  });
+
+  while(samples.length>20)samples.shift();
+
+  fix=buildStudentFix();
+  draw();
+
+  if(
+    fix &&
+    fix.stable &&
+    !busy &&
+    now-lastChk>2500
+  ){
+    busy=true;
+    lastChk=now;
+
+    var checkedFix=fix;
+
+    call("/api/check",{
+      lat:checkedFix.lat,
+      lng:checkedFix.lng,
+      acc:checkedFix.acc
+    }).then(function(r){
+      if(fix===checkedFix){
+        chk=r;
+        draw();
+      }
+    }).catch(function(e){
+      if(e.status===409)pub();
+    }).then(function(){
+      busy=false;
+    });
+  }
+}
+
   $("loc").onclick=function(){
     if(!cfg||!cfg.open)return say("msg","Attendance is not open.",1);
     if(wid!==null)return;
     say("msg","");$("state").textContent="Locating…";
+    samples=[];
+fix=null;
+chk=null;
     wid=navigator.geolocation.watchPosition(onPos,function(e){say("msg",gmsg(e),1);wid=null;$("loc").disabled=false;$("loc").textContent="Check my location";},{enableHighAccuracy:true,maximumAge:0,timeout:20000});
     $("loc").textContent="Checking continuously";$("loc").disabled=true;
   };
@@ -358,7 +495,16 @@ function stableFix(){
     if(!inRange())return say("msg","You must be at the venue.",1);
     $("mark").disabled=true;say("msg","Submitting…");
     try{
-      var r=await call("/api/submit",{name:$("name").value.trim(),matric:$("matric").value.trim(),did:did,lat:fix.lat,lng:fix.lng,acc:fix.acc,ts:fix.ts});
+      var r=await call("/api/submit",{
+  name:$("name").value.trim(),
+  matric:$("matric").value.trim(),
+  did:did,
+  lat:fix.lat,
+  lng:fix.lng,
+  acc:fix.acc,
+  ts:Date.now(),
+  samples:fix.samples
+});
       if(wid!==null){navigator.geolocation.clearWatch(wid);wid=null;}
       try{localStorage.setItem("done",r.sessionId);}catch(e){}
       showDone();
