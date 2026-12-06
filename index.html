@@ -119,7 +119,7 @@ h2{font-size:1.15rem;margin:0}
     <h2>Class governor</h2>
     <p class="sub" id="gnote"></p>
     <label for="gpw">Password</label><input type="password" id="gpw" autocomplete="off">
-        <button id="gbtn">Sign in</button>
+    <button id="gbtn">Sign in</button>
     <button class="sec" id="gback">Back to attendance</button>
     <div class="msg" id="gmsg"></div>
   </div>
@@ -180,7 +180,7 @@ h2{font-size:1.15rem;margin:0}
 <script>
 (function(){
   var $=function(i){return document.getElementById(i)};
-  var cfg=null,fix=null,wid=null,done=false,samples=[],chk=null,lastChk=0,busy=false,plain=[],token=null,idle=null,G=null;
+  var cfg=null,fix=null,wid=null,done=false,samples=[],chk=null,checkedPoint=null,lastChk=0,busy=false,plain=[],token=null,idle=null,G=null;
   try{token=sessionStorage.getItem("gt");}catch(e){}
   function rnd(){var a=new Uint8Array(16);crypto.getRandomValues(a);return Array.from(a,function(b){return b.toString(16).padStart(2,"0")}).join("");}
   var did;try{did=localStorage.getItem("did");if(!did){did=rnd();localStorage.setItem("did",did);}}catch(e){did=rnd();}
@@ -193,7 +193,7 @@ h2{font-size:1.15rem;margin:0}
   function gtab(n){$("p-setup").hidden=n!=="setup";$("p-rec").hidden=n!=="rec";$("tabSetup").className=n==="setup"?"on":"";$("tabRec").className=n==="rec"?"on":"";if(n==="rec")loadRecs();}
   $("tabSetup").onclick=function(){gtab("setup")};$("tabRec").onclick=function(){gtab("rec")};
   function gmsg(e){return e&&e.code===1?"Please allow location access.":"Could not get your location. Try again outdoors.";}
-  
+
 function metersBetween(a,b){
   var R=6371000,rad=Math.PI/180;
   var dLat=(b.lat-a.lat)*rad;
@@ -307,7 +307,8 @@ function stableFix(){
     var r=await fetch(url,{method:"POST",headers:h,body:JSON.stringify(body||{})}),j={};
     try{j=await r.json();}catch(e){}
     if(!r.ok){var e=new Error(j.error||"Request failed");e.status=r.status;throw e;}
-    return j;}
+    return j;
+  }
 
   /* ---------- student ---------- */
   function banner(){
@@ -317,12 +318,13 @@ function stableFix(){
     $("clect").textContent=c&&cfg.lecturer?"Lecturer: "+cfg.lecturer:"";
     $("badge").textContent=open?"Open":"Closed";$("badge").className="badge"+(open?" on":"");
   }
+
   async function pub(){
     try{var r=await fetch("/api/public");cfg=await r.json();if(!r.ok)throw 0;}catch(e){cfg=null;$("ccode").textContent="Could not connect";$("ctitle").textContent="Check your internet connection and refresh.";return;}
     try{var d=localStorage.getItem("done");if(d&&cfg.sessionId&&d===cfg.sessionId&&!done)showDone();else if(d&&d!==cfg.sessionId&&done){done=false;$("form").hidden=false;$("ok").hidden=true;}}catch(e){}
     banner();draw();}
   function setState(cls,txt,pct){$("state").className="state "+cls;$("state").textContent=txt;$("fill").className="fill "+cls;$("fill").style.width=pct+"%";}
-  
+
 function inRange(){
   return !!(
     fix &&
@@ -420,7 +422,7 @@ else if(chk.inRange)setState("ok","Verified. You are within the permitted area."
     $("mark").disabled=!(inRange()&&$("name").value.trim()&&$("matric").value.trim());
   }
   ["name","matric"].forEach(function(i){$(i).oninput=draw;});
-  
+
 function onPos(p){
   var c=p.coords,now=Date.now();
   var stamp=p.timestamp||now;
@@ -451,8 +453,8 @@ function onPos(p){
   while(samples.length>20)samples.shift();
 
   fix=buildStudentFix();
-chk=null;
-draw();
+  chk=null;
+  draw();
 
   if(
     fix &&
@@ -487,8 +489,8 @@ draw();
     if(wid!==null)return;
     say("msg","");$("state").textContent="Locating…";
     samples=[];
-fix=null;
-chk=null;
+    fix=null;
+    chk=null;
     wid=navigator.geolocation.watchPosition(onPos,function(e){say("msg",gmsg(e),1);wid=null;$("loc").disabled=false;$("loc").textContent="Check my location";},{enableHighAccuracy:true,maximumAge:0,timeout:20000});
     $("loc").textContent="Checking continuously";$("loc").disabled=true;
   };
@@ -497,15 +499,15 @@ chk=null;
     $("mark").disabled=true;say("msg","Submitting…");
     try{
       var r=await call("/api/submit",{
-  name:$("name").value.trim(),
-  matric:$("matric").value.trim(),
-  did:did,
-  lat:fix.lat,
-  lng:fix.lng,
-  acc:fix.acc,
-  ts:Date.now(),
-  samples:fix.samples
-});
+        name:$("name").value.trim(),
+        matric:$("matric").value.trim(),
+        did:did,
+        lat:fix.lat,
+        lng:fix.lng,
+        acc:fix.acc,
+        ts:Date.now(),
+        samples:fix.samples
+      });
       if(wid!==null){navigator.geolocation.clearWatch(wid);wid=null;}
       try{localStorage.setItem("done",r.sessionId);}catch(e){}
       showDone();
