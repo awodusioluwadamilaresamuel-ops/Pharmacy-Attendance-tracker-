@@ -347,7 +347,6 @@ function stableFix(){
   });
 }
 
-
   async function call(url,body,tok){
     var h={"Content-Type":"application/json"};if(tok)h.Authorization="Bearer "+tok;
     var r=await fetch(url,{method:"POST",headers:h,body:JSON.stringify(body||{})}),j={};
@@ -618,7 +617,7 @@ checkedPoint=null;
   };
   $("setspot").onclick=async function(){
     say("amsg","Getting your location…");
-    try{var p=await stableFix();await act("venue",{lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy},"Venue saved (accuracy ±"+Math.round(p.coords.accuracy)+" m).");}catch(e){say("amsg",gmsg(e),1);}
+   try{var p=await stableFix();await act("venue",{lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy},"Venue saved (accuracy ±"+Math.round(p.coords.accuracy)+" m).");}catch(e){say("amsg",e.code?gmsg(e):e.message,1);}
   };
   $("tg").onclick=function(){act("toggle",{},G&&G.cfg.open?"Attendance closed.":"Attendance opened.");};
   $("newsess").onclick=function(){act("newSession",{},"New session started. Export the previous list first if you need it.");};
