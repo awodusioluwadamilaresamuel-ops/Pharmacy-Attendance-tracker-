@@ -68,6 +68,240 @@ h2{font-size:1.15rem;margin:0}
 .row.h{position:sticky;top:0;background:var(--tint);backdrop-filter:blur(8px);font-weight:700;font-size:.7rem;text-transform:uppercase;letter-spacing:.05em}
 .row:last-child{border-bottom:0}.row span{overflow-wrap:anywhere}
 [hidden]{display:none!important}
+
+/* ===== PREMIUM STUDENT GLASS UI ===== */
+
+#v-student .panel {
+  background:linear-gradient(
+    145deg,
+    rgba(255,255,255,.76),
+    rgba(255,255,255,.38)
+  );
+  border:1px solid rgba(255,255,255,.82);
+  border-radius:22px;
+  box-shadow:
+    0 12px 32px rgba(8,85,54,.09),
+    inset 0 1px 0 rgba(255,255,255,.8);
+  backdrop-filter:blur(22px) saturate(180%);
+  -webkit-backdrop-filter:blur(22px) saturate(180%);
+  padding:20px;
+  transition:transform .2s ease,box-shadow .2s ease;
+}
+
+#v-student .klass {
+  position:relative;
+  overflow:hidden;
+  min-height:132px;
+  align-items:center;
+  padding:23px 20px;
+  background:
+    radial-gradient(circle at 95% 10%,rgba(255,255,255,.3),transparent 38%),
+    linear-gradient(135deg,rgba(8,85,54,.94),rgba(27,167,106,.82));
+  border:1px solid rgba(255,255,255,.48);
+  box-shadow:
+    0 14px 34px rgba(8,85,54,.2),
+    inset 0 1px 0 rgba(255,255,255,.3);
+  color:#fff;
+}
+
+#v-student .klass::after {
+  content:"";
+  position:absolute;
+  width:150px;
+  height:150px;
+  right:-55px;
+  bottom:-85px;
+  border:1px solid rgba(255,255,255,.2);
+  border-radius:50%;
+  box-shadow:0 0 0 18px rgba(255,255,255,.035),
+             0 0 0 38px rgba(255,255,255,.025);
+  pointer-events:none;
+}
+
+#v-student .klass .lbl {
+  color:rgba(255,255,255,.78);
+}
+
+#v-student .klass .code {
+  font-size:clamp(1.55rem,6vw,2rem);
+  letter-spacing:-.035em;
+  color:#fff;
+}
+
+#v-student .klass .sub,
+#v-student .klass #ctitle {
+  color:rgba(255,255,255,.84);
+}
+
+#v-student .badge {
+  position:relative;
+  z-index:1;
+  color:#fff;
+  background:rgba(255,255,255,.14);
+  border:1px solid rgba(255,255,255,.35);
+  backdrop-filter:blur(12px);
+  -webkit-backdrop-filter:blur(12px);
+}
+
+#v-student .badge.on {
+  background:rgba(255,255,255,.94);
+  color:#087345;
+  border-color:transparent;
+  box-shadow:0 4px 12px rgba(0,0,0,.1);
+}
+
+#v-student .step {
+  gap:13px;
+  margin-bottom:12px;
+}
+
+#v-student .step i {
+  width:34px;
+  height:34px;
+  border-radius:12px;
+  box-shadow:
+    0 5px 12px rgba(8,85,54,.2),
+    inset 0 1px 0 rgba(255,255,255,.35);
+}
+
+#v-student .step b {
+  font-size:.98rem;
+  letter-spacing:-.015em;
+}
+
+#v-student label {
+  font-size:.8rem;
+  color:var(--ink);
+  margin-top:16px;
+}
+
+#v-student input {
+  height:50px;
+  border-radius:14px;
+  border:1px solid var(--line);
+  background:rgba(255,255,255,.42);
+  box-shadow:inset 0 2px 5px rgba(0,0,0,.035);
+  transition:border-color .2s,box-shadow .2s;
+}
+
+#v-student input:focus {
+  outline:none;
+  border-color:var(--greenl);
+  box-shadow:0 0 0 3px rgba(27,167,106,.13);
+}
+
+#v-student .read {
+  border-radius:15px;
+  border:1px solid var(--line);
+  background:rgba(255,255,255,.3);
+}
+
+#v-student .read div {
+  padding:12px 14px;
+}
+
+#v-student .meter {
+  height:9px;
+  border-radius:20px;
+}
+
+#v-student button:not(.link) {
+  min-height:49px;
+  border-radius:14px;
+  letter-spacing:.005em;
+}
+
+#v-student button.sec {
+  background:linear-gradient(
+    145deg,
+    rgba(255,255,255,.76),
+    rgba(255,255,255,.35)
+  );
+  border:1px solid rgba(255,255,255,.8);
+  box-shadow:
+    0 5px 14px rgba(8,85,54,.07),
+    inset 0 1px 0 rgba(255,255,255,.8);
+}
+
+#v-student button:focus-visible,
+#v-student input:focus-visible {
+  outline:3px solid var(--greenl);
+  outline-offset:3px;
+}
+
+#v-student .note {
+  line-height:1.6;
+  font-size:.79rem;
+}
+
+#v-student .done {
+  padding:34px 20px;
+}
+
+#v-student .done svg {
+  filter:drop-shadow(0 5px 10px rgba(14,122,75,.15));
+}
+
+@media (prefers-color-scheme:dark) {
+  :root:not([data-theme="light"]) #v-student .panel {
+    background:linear-gradient(
+      145deg,
+      rgba(35,57,45,.78),
+      rgba(19,35,27,.66)
+    );
+    border-color:rgba(255,255,255,.1);
+  }
+
+  :root:not([data-theme="light"]) #v-student input {
+    background:rgba(10,25,17,.42);
+  }
+
+  :root:not([data-theme="light"]) #v-student .read {
+    background:rgba(10,25,17,.3);
+  }
+}
+
+:root[data-theme="dark"] #v-student .panel {
+  background:linear-gradient(
+    145deg,
+    rgba(35,57,45,.78),
+    rgba(19,35,27,.66)
+  );
+  border-color:rgba(255,255,255,.1);
+}
+
+:root[data-theme="dark"] #v-student input {
+  background:rgba(10,25,17,.42);
+}
+
+:root[data-theme="dark"] #v-student .read {
+  background:rgba(10,25,17,.3);
+}
+
+@media(max-width:360px) {
+  #v-student .panel {
+    padding:16px;
+    border-radius:18px;
+  }
+
+  #v-student .klass {
+    padding:19px 16px;
+  }
+
+  #v-student .step {
+    gap:10px;
+  }
+}
+
+@media(prefers-reduced-motion:reduce) {
+  #v-student *,
+  #v-student *::before,
+  #v-student *::after {
+    transition:none!important;
+    scroll-behavior:auto!important;
+  }
+  }
+    
 </style>
 </head>
 <body>
